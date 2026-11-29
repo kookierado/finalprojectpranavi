@@ -123,4 +123,21 @@ const CATEGORIES = {
   },
 };
 
-module.exports = { CATEGORIES };
+// ---------- Extra examples learned from how people SAY things ----------
+// mutox-examples.json is made by import-mutox.js from MuTox, a speech dataset whose
+// listeners marked clips said with an aggressive tone or as veiled threats, and clips
+// that look harsh as text but were heard as fine. They're added to the lists above.
+// They're OFF by default. Start with MODERATION_MUTOX=1 to turn them on.
+// Measured on MuTox clips the moderator never saw, they help it match what people
+// hear as harmful. But they make it a little worse on chat-style messages, because
+// MuTox is mostly sermons and audiobooks. See the README for the numbers.
+const MUTOX_FILE = require('path').join(__dirname, 'mutox-examples.json');
+const USE_MUTOX = process.env.MODERATION_MUTOX === '1' && require('fs').existsSync(MUTOX_FILE);
+if (USE_MUTOX) {
+  const { categories } = require(MUTOX_FILE);
+  for (const [category, examples] of Object.entries(categories)) {
+    CATEGORIES[category].examples = [...CATEGORIES[category].examples, ...examples];
+  }
+}
+
+module.exports = { CATEGORIES, USE_MUTOX };

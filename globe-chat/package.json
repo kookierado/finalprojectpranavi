@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test:moderation": "node moderation/test.js"
+    "test:moderation": "node moderation/test.js",
+    "import:mutox": "node moderation/import-mutox.js",
+    "test:mutox": "node moderation/test-mutox.js"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

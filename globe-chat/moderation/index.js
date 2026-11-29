@@ -26,17 +26,25 @@
 //
 // Tune MIN_SCORE and MARGIN by running `npm run test:moderation` and comparing results.
 
-const { CATEGORIES } = require('./examples');
+const { CATEGORIES, USE_MUTOX } = require('./examples');
 
 const MODEL = 'Xenova/all-MiniLM-L6-v2';
 const TOP_K = 3;          // how many nearest examples to average per category
-// Chosen by running the test set with many combinations. A lower margin (0.05) catches
+
+// The thresholds depend on which examples are loaded, because more examples change
+// what a "normal" score looks like.
+//
+// Handwritten examples only: chosen with test-cases.js. A lower margin (0.05) catches
 // every harmful test message, but it also blocked "as a Black woman this election
 // worries me": the model links naming a group with the `hate` examples. 0.07 lets
 // that through and misses 2 borderline insults. We chose to accept those misses
 // rather than silence people for mentioning who they are.
-const MIN_SCORE = 0.25;   // below this, the message isn't close to ANY harmful example
-const MARGIN = 0.07;      // how much a harmful category must beat `safe` by
+//
+// With MuTox examples: chosen on MuTox's `dev` clips, as the setting that caught the
+// most harmful clips while wrongly blocking at most 5% of clips heard as fine.
+// Results are reported on its separate `devtest` clips, which were never used to choose.
+const MIN_SCORE = USE_MUTOX ? 0.31 : 0.25;  // below this, the message isn't close to ANY harmful example
+const MARGIN = USE_MUTOX ? 0.05 : 0.07;     // how much a harmful category must beat `safe` by
 
 let embedder = null;      // the loaded model
 let exampleVectors = [];  // [{ category, text, vector }] for every example sentence
@@ -69,7 +77,7 @@ function load() {
         examples.map((text) => ({ category, text })));
       const vectors = await embed(entries.map((e) => e.text));
       exampleVectors = entries.map((e, i) => ({ ...e, vector: vectors[i] }));
-      console.log(`Moderation ready: ${exampleVectors.length} examples in ${Object.keys(CATEGORIES).length} categories`);
+      console.log(`Moderation ready: ${exampleVectors.length} examples in ${Object.keys(CATEGORIES).length} categories${USE_MUTOX ? ' (MuTox examples ON)' : ''}`);
     })();
   }
   return loading;
@@ -137,4 +145,4 @@ function explain(v) {
     `Most similar example: "${v.nearest.text}" (${v.nearest.category}, ${pct(v.nearest.similarity)} similar).`;
 }
 
-module.exports = { load, moderate, score, explain, isReady, MIN_SCORE, MARGIN };
+module.exports = { load, moderate, score, explain, isReady, MIN_SCORE, MARGIN, USE_MUTOX };

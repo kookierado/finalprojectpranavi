@@ -49,3 +49,23 @@ Messages are checked by **meaning**, not by a list of banned words. A small lang
 | `moderation/test.js` | Run `npm run test:moderation` to see what's caught, missed, and wrongly blocked. |
 
 The first start downloads the model (about 23 MB) and caches it. Until it's loaded, messages are let through.
+
+### Learning from how people say things (MuTox, optional)
+
+Whether a sentence is harmful often depends on tone of voice. [MuTox](https://github.com/facebookresearch/seamless_communication/tree/main/src/seamless_communication/cli/toxicity/mutox) (Meta, MIT license) is a dataset of speech clips that people **listened** to and labeled, including whether a clip was said with an aggressive tone or as a veiled threat. `npm run import:mutox` turns its English transcripts into examples:
+
+- **Harmful:** clips listeners heard as aggressive or threatening (no slurs or sexual content).
+- **Safe:** clips that look harsh as text (a text-only detector scored them toxic) but that listeners heard as fine.
+
+The examples are saved in `moderation/mutox-examples.json` and are **off by default**. Turn them on with `MODERATION_MUTOX=1` (PowerShell: `$env:MODERATION_MUTOX=1; npm start`).
+
+Results, using thresholds tuned on MuTox's `dev` clips and measured on its separate `devtest` clips (`npm run test:mutox`):
+
+| | Handwritten only | With MuTox |
+|---|---|---|
+| Ranking quality on unseen MuTox clips (0.5 = coin flip, 1 = perfect) | 0.575 | **0.708** |
+| Clips heard as fine that were wrongly blocked | 24.8% | **7.5%** |
+| Harmful clips caught | **41.6%** | 29.6% |
+| Our 22 chat test cases | **20/22** | 18/22 |
+
+Most of the gain comes from the "looks harsh, heard as fine" examples. MuTox is mostly sermons and audiobooks rather than chat, which is why it does a little worse on chat-style insults.
