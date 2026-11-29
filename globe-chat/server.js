@@ -193,7 +193,10 @@ io.on('connection', (socket) => {
     }
     if (MODERATION_DEBUG) console.log(`[moderation] "${text}"\n  ${moderation.explain(verdict)}`);
     if (!verdict.allowed) {
-      console.log(`[moderation] blocked ${verdict.category} (${verdict.score} vs safe ${verdict.safeScore}) in ${code}: "${text}"`);
+      const numbers = verdict.method === 'classifier'
+        ? `harmful ${verdict.harmfulProb}, cutoff ${verdict.cutoff}`
+        : `${verdict.score} vs safe ${verdict.safeScore}`;
+      console.log(`[moderation] blocked ${verdict.category} (${numbers}) in ${code}: "${text}"`);
       let error = `Not sent: this reads as ${verdict.label}. Criticizing ideas, governments and public figures is fine. Try rewording.`;
       if (MODERATION_DEBUG) error += `\nWhy: ${moderation.explain(verdict)}`;
       return ack({ ok: false, error });

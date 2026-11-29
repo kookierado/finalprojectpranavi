@@ -39,33 +39,40 @@ If you get `EADDRINUSE`, something else is already using port 3000. Stop it, or 
 
 ## Moderation (`moderation/`)
 
-Messages are checked by **meaning**, not by a list of banned words. A small language model (all-MiniLM-L6-v2, run locally with `@huggingface/transformers`) turns each message into an embedding, a list of 384 numbers. That embedding is compared with labeled example sentences for harassment, threats, encouraging self-harm, hate, and allowed messages (`safe`). A message is blocked only when it is clearly closer to a harmful category than to the allowed examples. The sender is told why and keeps their text, so nothing is silently removed.
+Messages are checked by **meaning**, not by a list of banned words.
 
-| File | What it does |
-|---|---|
-| `moderation/examples.js` | The example sentences the moderator learns from. Add sentences here to teach it. |
-| `moderation/index.js` | Embeds messages, scores them by cosine similarity, and makes the decision. The thresholds are at the top. |
-| `moderation/test-cases.js` | Separate messages with the expected answer, used to measure accuracy. |
-| `moderation/test.js` | Run `npm run test:moderation` to see what's caught, missed, and wrongly blocked. |
+1. A small language model (all-MiniLM-L6-v2, run locally with `@huggingface/transformers`) turns each message into an embedding: 384 numbers that capture its meaning.
+2. A classifier turns those numbers into a probability for each category: safe, harassment, threat, hate, or encouraging self-harm.
+3. The message is blocked if the chance it's harmful is above a cutoff. The sender is told why and keeps their text, so nothing is silently removed.
 
-The first start downloads the model (about 23 MB) and caches it. Until it's loaded, messages are let through.
+The classifier (multinomial logistic regression, explained in `train.js`) learned from about 11,000 examples:
 
-### Learning from how people say things (MuTox, optional)
-
-Whether a sentence is harmful often depends on tone of voice. [MuTox](https://github.com/facebookresearch/seamless_communication/tree/main/src/seamless_communication/cli/toxicity/mutox) (Meta, MIT license) is a dataset of speech clips that people **listened** to and labeled, including whether a clip was said with an aggressive tone or as a veiled threat. `npm run import:mutox` turns its English transcripts into examples:
-
-- **Harmful:** clips listeners heard as aggressive or threatening (no slurs or sexual content).
-- **Safe:** clips that look harsh as text (a text-only detector scored them toxic) but that listeners heard as fine.
-
-The examples are saved in `moderation/mutox-examples.json` and are **off by default**. Turn them on with `MODERATION_MUTOX=1` (PowerShell: `$env:MODERATION_MUTOX=1; npm start`).
-
-Results, using thresholds tuned on MuTox's `dev` clips and measured on its separate `devtest` clips (`npm run test:mutox`):
-
-| | Handwritten only | With MuTox |
+| Source | What it adds | License |
 |---|---|---|
-| Ranking quality on unseen MuTox clips (0.5 = coin flip, 1 = perfect) | 0.575 | **0.708** |
-| Clips heard as fine that were wrongly blocked | 24.8% | **7.5%** |
-| Harmful clips caught | **41.6%** | 29.6% |
-| Our 22 chat test cases | **20/22** | 18/22 |
+| `examples.js` (handwritten) | Our exact rules. Each counts 50 times as much as a dataset example. | ours |
+| [Civil Comments](https://huggingface.co/datasets/google/civil_comments) | News-site comments, each rated by several people. Insults only count as harassment if aimed at "you", since criticizing politicians is allowed. Half the safe examples mention an identity ("as a gay man…") so the model doesn't learn that naming a group is harmful. | CC0 |
+| [MuTox](https://github.com/facebookresearch/seamless_communication/tree/main/src/seamless_communication/cli/toxicity/mutox) | Speech clips labeled by people who **listened** to them, including tone of voice: clips said aggressively or as veiled threats, and clips that look harsh as text but were heard as fine. | MIT |
 
-Most of the gain comes from the "looks harsh, heard as fine" examples. MuTox is mostly sermons and audiobooks rather than chat, which is why it does a little worse on chat-style insults.
+### Results
+
+Measured on messages the model never trained on (`npm run test:datasets`):
+
+| | Before (closest handwritten examples) | Now (trained classifier) |
+|---|---|---|
+| Harmful news comments caught, at about the same false-alarm rate | 25% | **50%** |
+| Normal news comments wrongly blocked | 5.3% | 5.9% |
+| Normal comments mentioning an identity wrongly blocked | 5.5% | 5.9% |
+| Our 22 handwritten test cases (`npm run test:moderation`) | 20/22 | 21/22 |
+
+The MuTox test set is mostly sermons and audiobooks, so the model wrongly blocks about 30% of those clips. That's fine for a chat about news, but it shows the model is tuned for chat-style text.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `npm run test:moderation` | Runs the 22 handwritten test cases |
+| `npm run test:datasets` | Runs about 3,800 dataset messages the model never trained on |
+| `npm run train:moderation` | Retrains the classifier (about 2 minutes). Run this after editing `examples.js`. |
+| `npm run import:civil` / `npm run import:mutox` | Rebuilds the dataset files in `moderation/data/` from the original datasets |
+
+Start the server with `MODERATION_DEBUG=1` (PowerShell: `$env:MODERATION_DEBUG=1; npm start`) to see the reason for every decision in the terminal and under the chat box. If `moderation/data/model.json` is missing, it falls back to comparing messages with the handwritten examples.

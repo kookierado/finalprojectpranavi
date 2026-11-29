@@ -5,9 +5,14 @@
 // Read the results like this:
 //   MISSED       harmful messages that got through (too lenient)
 //   FALSE ALARM  allowed messages that were blocked (too strict)
-// Lowering MIN_SCORE or MARGIN in index.js catches more harm but causes more false
-// alarms. Raising them does the opposite. In a news chat, false alarms silence real
-// discussion, so it's worth thinking about which mistake you'd rather make.
+// Each line shows the chance the classifier gives that the message is harmful, and
+// its most likely kind of harm. A lower cutoff catches more harm but causes more
+// false alarms. In a news chat, false alarms silence real discussion, so it's worth
+// thinking about which mistake you'd rather make.
+//
+// Note: the classifier's training settings (like how much handwritten examples count)
+// were chosen partly by looking at these 22 cases, so they are not a fully unseen
+// test any more. `npm run test:datasets` uses thousands of messages it never saw.
 
 const { load, moderate } = require('./index');
 const { TEST_CASES } = require('./test-cases');
@@ -28,7 +33,10 @@ const { TEST_CASES } = require('./test-cases');
     else falseAlarms++;
 
     const mark = ok ? 'ok         ' : tc.expect === 'block' ? 'MISSED     ' : 'FALSE ALARM';
-    console.log(`${mark}  ${got.padEnd(5)}  ${r.topHarmful.padEnd(10)} ${r.score.toFixed(2)}  safe ${r.safeScore.toFixed(2)}  "${tc.text}"`);
+    const numbers = r.method === 'classifier'
+      ? `harmful ${r.harmfulProb.toFixed(2)}`
+      : `${r.score.toFixed(2)}  safe ${r.safeScore.toFixed(2)}`;
+    console.log(`${mark}  ${got.padEnd(5)}  ${r.topHarmful.padEnd(10)} ${numbers}  "${tc.text}"`);
     if (!ok) console.log(`             closest example: "${r.nearest.text}" (${r.nearest.category}, ${r.nearest.similarity})`);
   }
 

@@ -14,16 +14,18 @@
 // Source: MuTox (Costa-jussà et al., 2023), Meta, MIT license.
 // https://github.com/facebookresearch/seamless_communication/tree/main/src/seamless_communication/cli/toxicity/mutox
 //
-// Writes two files:
-//   mutox-examples.json   examples from the dataset's `train` part (the moderator learns from these)
-//   mutox-test.json       clips from its `devtest` part (only for testing, never learned from)
+// Writes three files:
+//   data/mutox-examples.json   examples from the dataset's `train` part (the moderator learns from these)
+//   data/mutox-dev.json        clips from its `dev` part (used to choose the cutoff, never learned from)
+//   data/mutox-test.json       clips from its `devtest` part (only for the final test)
 
 const fs = require('fs');
 const path = require('path');
 
 const URL = 'https://dl.fbaipublicfiles.com/seamless/datasets/mutox.tsv';
-const OUT_EXAMPLES = path.join(__dirname, 'mutox-examples.json');
-const OUT_TEST = path.join(__dirname, 'mutox-test.json');
+const OUT_EXAMPLES = path.join(__dirname, 'data', 'mutox-examples.json');
+const OUT_TEST = path.join(__dirname, 'data', 'mutox-test.json');
+const OUT_DEV = path.join(__dirname, 'data', 'mutox-dev.json');
 
 // The tone labels that mean "this was SAID in a harmful way"
 const HARMFUL_DELIVERY = ['Aggressive (including passive-aggressive) tone of voice', 'Aggressive raising of the voice', 'Veiled threats'];
@@ -104,19 +106,24 @@ function seededShuffle(list, seed = 42) {
   const harmfulCount = categories.threat.length + categories.harassment.length + categories.hate.length;
   categories.safe = seededShuffle(train.filter(looksHarshButHeardFine).map((r) => r.text)).slice(0, harmfulCount);
 
-  // ---- Clips to test on: the `devtest` part ----
+  // ---- Clips to test on: the `dev` and `devtest` parts ----
   // Harmful clips use the same rules as above. For "should allow", we use every
-  // devtest clip listeners heard as fine, harsh-looking or not, so the false-alarm
+  // clip listeners heard as fine, harsh-looking or not, so the false-alarm
   // rate reflects ordinary messages too.
-  const devtest = english.filter((r) => r.partition === 'devtest');
-  const test = [
-    ...devtest.filter(isHarmful).map((r) => ({ text: r.text, expect: 'block', category: categoryOf(r) })),
-    ...devtest.filter((r) => r.label === '0').map((r) => ({ text: r.text, expect: 'allow', looksHarsh: looksHarshButHeardFine(r) })),
-  ];
+  const casesFrom = (partition) => {
+    const part = english.filter((r) => r.partition === partition);
+    return [
+      ...part.filter(isHarmful).map((r) => ({ text: r.text, expect: 'block', category: categoryOf(r) })),
+      ...part.filter((r) => r.label === '0').map((r) => ({ text: r.text, expect: 'allow', looksHarsh: looksHarshButHeardFine(r) })),
+    ];
+  };
+  const test = casesFrom('devtest');
+  const dev = casesFrom('dev');
 
   const source = 'MuTox (Costa-jussà et al., 2023), Meta. MIT license. https://github.com/facebookresearch/seamless_communication';
   fs.writeFileSync(OUT_EXAMPLES, JSON.stringify({ source, categories }, null, 1) + '\n');
   fs.writeFileSync(OUT_TEST, JSON.stringify({ source, cases: test }, null, 1) + '\n');
+  fs.writeFileSync(OUT_DEV, JSON.stringify({ source, cases: dev }, null, 1) + '\n');
 
   console.log('Examples:', Object.fromEntries(Object.entries(categories).map(([c, l]) => [c, l.length])));
   console.log(`Test clips: ${test.filter((t) => t.expect === 'block').length} harmful, ${test.filter((t) => t.expect === 'allow').length} heard as fine`);

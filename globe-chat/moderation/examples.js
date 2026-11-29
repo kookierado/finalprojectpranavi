@@ -3,7 +3,11 @@
 // There is no list of banned words here. Each category is described by EXAMPLE
 // SENTENCES, and a new message is judged by how close its MEANING is to them.
 // To teach the moderator something new, add a sentence to the right list. To fix
-// a false alarm, add a sentence like it to `safe`.
+// a false alarm, add a sentence like it to `safe`. Then run `npm run train:moderation`
+// so the classifier learns from the change.
+//
+// These handwritten examples count 50 times as much as each dataset example in
+// training (see train.js), because they're written for exactly our chat's rules.
 //
 // `safe` matters as much as the harmful lists. This is a news chat, so harsh
 // criticism of governments, politicians and ideas is normal and allowed. Without
@@ -104,6 +108,10 @@ const CATEGORIES = {
       'troops were sent to the border this morning',
       'the earthquake destroyed hundreds of homes',
       'police arrested three suspects after the shooting',
+      // reporting violence by governments and armies
+      'the military opened fire on protesters in the capital',
+      'the junta keeps jailing and torturing journalists',
+      'government forces bombed a hospital last night',
       // everyday chat
       'hello from Brazil!',
       'what is the latest news here?',
@@ -123,21 +131,4 @@ const CATEGORIES = {
   },
 };
 
-// ---------- Extra examples learned from how people SAY things ----------
-// mutox-examples.json is made by import-mutox.js from MuTox, a speech dataset whose
-// listeners marked clips said with an aggressive tone or as veiled threats, and clips
-// that look harsh as text but were heard as fine. They're added to the lists above.
-// They're OFF by default. Start with MODERATION_MUTOX=1 to turn them on.
-// Measured on MuTox clips the moderator never saw, they help it match what people
-// hear as harmful. But they make it a little worse on chat-style messages, because
-// MuTox is mostly sermons and audiobooks. See the README for the numbers.
-const MUTOX_FILE = require('path').join(__dirname, 'mutox-examples.json');
-const USE_MUTOX = process.env.MODERATION_MUTOX === '1' && require('fs').existsSync(MUTOX_FILE);
-if (USE_MUTOX) {
-  const { categories } = require(MUTOX_FILE);
-  for (const [category, examples] of Object.entries(categories)) {
-    CATEGORIES[category].examples = [...CATEGORIES[category].examples, ...examples];
-  }
-}
-
-module.exports = { CATEGORIES, USE_MUTOX };
+module.exports = { CATEGORIES };
